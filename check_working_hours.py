@@ -2,7 +2,6 @@
 Checking clock-in&out hours when working. This finds the disgusting pattern of ignoring working salary when clocking is less then 30 mins. This is from Haidilao clock-in&out system data when I was doing the part-time job there.
 """
 import datetime as dt
-# import time
 VERBOSE=True
 HOUR_THRESHOLD=0.5
 
@@ -74,11 +73,6 @@ check_time_with_possible_lacking_hr_lst(["8:30:0","10:56:15","16:56:12"],["10:02
 
 # 11.28 Notice the last timestamp has second 0 due to working clocking change has only minute precision...
 check_time_with_possible_lacking_hr_lst(["8:30:0","10:21:58","16:28:47"],["10:02:11","13:35:59","22:07:0"],["0:0:0"],["0:0:0"])
-
-# # ignore seconds
-# check_time_with_possible_lacking_hr_lst(["8:30:0","10:21:0","16:28:0"],["10:02:0","13:35:0","22:07:0"],["0:0:0"],["0:0:0"])
-# # ignore time past 13:30
-# check_time_with_possible_lacking_hr_lst(["8:30:0","10:21:58","16:28:47"],["10:02:11","13:30:0","22:07:0"],["0:0:0"],["0:0:0"])
 
 # 11.29
 check_time_with_possible_lacking_hr_lst(["8:56:25","10:26:13","16:28:43"],["10:04:17","13:02:33","20:07:0"],["0:0:0"],["0:0:0"])
