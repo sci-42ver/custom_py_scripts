@@ -22,6 +22,7 @@ def convert_float(num, base, digits=None):
 
     num = int(round(num * pow(base, digits)))
     num = convert_int(num, base)
+    num = '0'*(digits-len(num))+num if len(num)<=digits else num
     num = num[:-digits] + '.' + num[len(num)-digits:]
     if num.startswith('.'): num = '0' + num
     return num
