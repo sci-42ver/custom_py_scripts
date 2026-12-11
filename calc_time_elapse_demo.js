@@ -34,7 +34,7 @@ function addTimes(timeArray) {
     // console.log(acc);
     return acc;
   }, 0);
-  console.log(seconds);
+  console.log(seconds+' seconds = '+seconds/3600+' hours');
   // >>>0 to avoid exceeding https://stackoverflow.com/a/31337860/21294350 https://stackoverflow.com/a/11385688/21294350.
   // |0 is to floor num https://stackoverflow.com/a/7488075/21294350 although it fail for big abs value https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Bitwise_OR.
   // | is order 5 and % is 12 which has high precedence, so % is done first if no parentheses.
