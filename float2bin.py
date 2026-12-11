@@ -44,7 +44,7 @@ def convert_float(num, base, digits=None):
 print(convert_float(1289.2893, 16))
 # same as https://docs.python.org/3/library/decimal.html#decimal-objects https://www.wolframalpha.com/input?i=2%5E%5E1.000110011001100110011001100110011001100110011001101000000000 1.100000000000000088817841970012523233890533447265625
 print(convert_float(1.1, 2, 55))
-# same as https://docs.python.org/3/tutorial/floatingpoint.html#representation-error 0.0001100110011001100110011001100110011001100110011
+# same as https://docs.python.org/3/tutorial/floatingpoint.html#floating-point-arithmetic-issues-and-limitations 0.0001100110011001100110011001100110011001100110011
 print(convert_float(0.1, 2, 55))
 # Notice here 1.1 doesn't share the same decimal as 0.1 due to approximation.
 print(1.1*2**55-2**55-0.1*2**55) # 3.0
