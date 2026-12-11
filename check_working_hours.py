@@ -2,28 +2,28 @@
 Checking clock-in&out hours when working. This finds the disgusting pattern of ignoring working salary when clocking is less then 30 mins. This is from Haidilao clock-in&out system data when I was doing the part-time job there.
 """
 import datetime as dt
+import math
 VERBOSE=True
 DEBUG=False # just use pdb
+
 HOUR_THRESHOLD=0.5
-SYS_HRS_DICT={"11.3":3.238,"11.4":3.641,"11.5":6.703,"11.6":5.898,"11.11":7.719,"11.13":8.136,"11.15":10.529}
-ACTUAL_WORKING_HRS_DICT={"11.5":6.781,"11.13":8.482999999999999,"11.15":10.933}
 
 CALC_ALL_MISSING_MONEY=True
 # https://peps.python.org/pep-0008/#global-variable-names
 _missing_hours=0
 _missing_money=0
+SYS_HRS_DICT={"11.3":3.238,"11.4":3.641,"11.5":6.703,"11.6":5.898,"11.11":7.719,"11.13":8.136,"11.15":10.529}
+ACTUAL_WORKING_HRS_DICT={"11.5":6.781,"11.13":8.482999999999999,"11.15":10.933}
 DATE_STR_DEFAUL="Another day working at 25CNY/h which is so low."
 
 USE_ROUNDING_FOR_EACH=False
-ROUND_DOWN=False
-ROUND_PRECESION=3
-MIN_UNIT=1*10**(-ROUND_PRECESION)
-if USE_ROUNDING_FOR_EACH and ROUND_DOWN:
-  import math
-  multiplier=10**ROUND_PRECESION
 USE_ROUNDING_AT_LAST=not USE_ROUNDING_FOR_EACH
+ROUND_DOWN=False
 ROUNDING_HALF_UP=True
 assert sum([ROUND_DOWN,ROUNDING_HALF_UP])==1
+ROUND_PRECESION=3
+MIN_UNIT=1*10**(-ROUND_PRECESION)
+
 # https://stackoverflow.com/a/41206290/21294350 https://stackoverflow.com/a/45084101/21294350
 # https://en.wikipedia.org/wiki/Rounding#Rounding_half_up
 # This is same behavior as JS https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/round
@@ -40,6 +40,14 @@ if ROUNDING_HALF_UP:
 def to_hrs(time):
   assert isinstance(time,dt.timedelta)
   return time.total_seconds()/3600
+def round_custom(num,prec):
+  if ROUNDING_HALF_UP:
+    return round_half_up_func(num,prec)
+  elif ROUND_DOWN:
+    multiplier=10**prec
+    return math.floor(num*multiplier)/multiplier
+  else:
+    return round(num,prec)
 def time_sum(start_lst,end_lst,minimal_hrs_each):
   assert len(start_lst)==len(end_lst)
   time, delta=(dt.timedelta(),)*2
@@ -50,10 +58,7 @@ def time_sum(start_lst,end_lst,minimal_hrs_each):
     delta_hrs=to_hrs(delta)
     assert delta_hrs>=minimal_hrs_each
     if USE_ROUNDING_FOR_EACH:
-      if ROUND_DOWN:
-        delta_hrs=math.floor(delta_hrs*multiplier)/multiplier
-      else:
-        delta_hrs=round(delta_hrs,ROUND_PRECESION)
+      delta_hrs=round_custom(delta_hrs,ROUND_PRECESION)
       total_time_hrs=total_time_hrs+delta_hrs
       VERBOSE and print("time sum hr is",total_time_hrs,"and delta hr is",delta_hrs)
     time=time+delta # this is kept for intuitive human-readable time info.
@@ -63,10 +68,7 @@ def time_sum(start_lst,end_lst,minimal_hrs_each):
   if USE_ROUNDING_FOR_EACH:
     return total_time_hrs
   elif USE_ROUNDING_AT_LAST:
-    if ROUNDING_HALF_UP:
-      return round_half_up_func(hrs,ROUND_PRECESION)
-    else:
-      return round(hrs,ROUND_PRECESION)
+    return round_custom(hrs,ROUND_PRECESION)
 
 # start time
 start_time = "2:13:57"
@@ -96,9 +98,11 @@ def check_time_with_possible_lacking_hr_lst(start_lst_without_last_item,end_lst_
   # https://stackoverflow.com/a/74412646/21294350
   if CALC_ALL_MISSING_MONEY:
     global _missing_hours
-    _missing_hours+=lacking_hrs
-    # https://stackoverflow.com/a/57628817/21294350
-    VERBOSE and print(f"missing hrs obj adds {lacking_hrs} hrs " + (f"on day {date_str} " if date_str==DATE_STR_DEFAUL else "") + f"and now is {_missing_hours}")
+    assert lacking_hrs>=0
+    if lacking_hrs>0:
+      _missing_hours+=lacking_hrs
+      # https://stackoverflow.com/a/57628817/21294350
+      VERBOSE and print(f"missing hrs obj adds {lacking_hrs} hrs " + (f"on day {date_str} " if date_str!=DATE_STR_DEFAUL else "") + f"and now is {_missing_hours}")
   print("------------------")
   # we need parentheses here since “ttl_hrs if use_tuple else ttl_hrs” is one expression https://stackoverflow.com/a/16018059/21294350
   return (lacking_hrs,sys_hrs,ttl_hrs) if use_tuple else ttl_hrs
@@ -115,7 +119,7 @@ assert 6.483==last_ttl_hrs
 if CALC_ALL_MISSING_MONEY:
   diff_hrs=last_ttl_hrs-(SYS_HRS_DICT[day_str]+2.5)
   _missing_hours+=diff_hrs
-  VERBOSE and print(f"missing hrs obj adds {diff_hrs} hrs on day 11.4 and now is {_missing_hours}")
+  VERBOSE and print(f"missing hrs obj adds {diff_hrs} hrs on day {day_str} and now is {_missing_hours}")
 
 # 11.5 I didn't remedy for the time between the scheduled off-duty time and clock-out time.
 check_time_with_possible_lacking_hr_lst(["8:30:0","10:25:44","16:56:0"],["10:05:23","12:28:33","20:0:0"],["20:0:0"],["20:04:39"],"11.5",True) # 6.703 hrs same as the clock-in/out system
@@ -138,7 +142,8 @@ check_time_with_possible_lacking_hr_lst(["8:30:0","10:25:33","16:56:59"],["10:03
 # > r[i] = start + step*i where i >= 0 and r[i] < stop.
 
 # 11.15
-assert 10.529,10.933==check_time_with_possible_lacking_hr_lst(["8:30:0","10:35:51","17:50:07"],["10:22:28","14:35:13","22:30:0"],["15:58:10"],["16:22:26"],True)[1:]
+day_str="11.15"
+check_time_with_possible_lacking_hr_lst(["8:30:0","10:35:51","17:50:07"],["10:22:28","14:35:13","22:30:0"],["15:58:10"],["16:22:26"],day_str,True)
 # 11.21
 assert 10.364==check_time_with_possible_lacking_hr_lst(["8:30:0","10:25:46","16:58:35"],["10:08:18","13:37:02","22:22:52"],["15:55:07"],["16:03:06"])
 
