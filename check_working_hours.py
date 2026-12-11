@@ -3,16 +3,21 @@ Checking clock-in&out hours when working. This finds the disgusting pattern of i
 """
 import datetime as dt
 VERBOSE=True
-DEBUG=True
+DEBUG=False # just use pdb
 HOUR_THRESHOLD=0.5
+SYS_HRS_DICT={"11.3":3.238,"11.4":3.641,"11.5":6.703,"11.6":5.898,"11.11":7.719,"11.13":8.136,"11.15":10.529}
+ACTUAL_WORKING_HRS_DICT={"11.5":6.781,"11.13":8.482999999999999,"11.15":10.933}
 
 CALC_ALL_MISSING_MONEY=True
-MISSING_HOURS=0
-MISSING_MONEY=0
+# https://peps.python.org/pep-0008/#global-variable-names
+_missing_hours=0
+_missing_money=0
+DATE_STR_DEFAUL="Another day working at 25CNY/h which is so low."
 
 USE_ROUNDING_FOR_EACH=False
 ROUND_DOWN=False
 ROUND_PRECESION=3
+MIN_UNIT=1*10**(-ROUND_PRECESION)
 if USE_ROUNDING_FOR_EACH and ROUND_DOWN:
   import math
   multiplier=10**ROUND_PRECESION
@@ -76,40 +81,64 @@ delta = t2 - t1
 # time difference in seconds
 print(f"Time difference is {delta.total_seconds()/3600} hours")
 
-def check_time_with_possible_lacking_hr_lst(start_lst_without_last_item,end_lst_without_last_item,lacked_start_hrs_lst,lacked_end_hrs_lst,date_str="Another day working at 25CNY/h which is so low."):
+def check_time_with_possible_lacking_hr_lst(start_lst_without_last_item,end_lst_without_last_item,lacked_start_hrs_lst,lacked_end_hrs_lst,date_str=DATE_STR_DEFAUL,use_tuple=False):
   print(f"------ {date_str} ------")
   print("NORMAL HOURS:")
-  hrs1=time_sum(start_lst_without_last_item,end_lst_without_last_item,HOUR_THRESHOLD)
+  sys_hrs=time_sum(start_lst_without_last_item,end_lst_without_last_item,HOUR_THRESHOLD)
   print("LACKING HOURS:")
-  hrs2=time_sum(lacked_start_hrs_lst,lacked_end_hrs_lst,0)
-  ttl_hrs=hrs1+hrs2
-  print(f"ACTUAL HOURS ARE {ttl_hrs}")
+  lacking_hrs=time_sum(lacked_start_hrs_lst,lacked_end_hrs_lst,0)
+  ttl_hrs=sys_hrs+lacking_hrs
+  if date_str in SYS_HRS_DICT:
+    assert sys_hrs==SYS_HRS_DICT[date_str]
+  if date_str in ACTUAL_WORKING_HRS_DICT:
+    assert ttl_hrs-ACTUAL_WORKING_HRS_DICT[date_str]<MIN_UNIT, f"{ttl_hrs}!={ACTUAL_WORKING_HRS_DICT[date_str]}"
+  print(f"ACTUAL HOURS ARE {ttl_hrs} with type {type(ttl_hrs)}")
+  # https://stackoverflow.com/a/74412646/21294350
+  if CALC_ALL_MISSING_MONEY:
+    global _missing_hours
+    _missing_hours+=lacking_hrs
+    # https://stackoverflow.com/a/57628817/21294350
+    VERBOSE and print(f"missing hrs obj adds {lacking_hrs} hrs " + (f"on day {date_str} " if date_str==DATE_STR_DEFAUL else "") + f"and now is {_missing_hours}")
   print("------------------")
-  return ttl_hrs
+  # we need parentheses here since “ttl_hrs if use_tuple else ttl_hrs” is one expression https://stackoverflow.com/a/16018059/21294350
+  return (lacking_hrs,sys_hrs,ttl_hrs) if use_tuple else ttl_hrs
+
 # 11.3
-assert 3.238==check_time_with_possible_lacking_hr_lst(["8:30:0","10:33:31"],["10:07:21","12:10:28"],["0:0:0"],["0:0:0"],"11.3") # 3.238 hrs equal to system
+check_time_with_possible_lacking_hr_lst(["8:30:0","10:33:31"],["10:07:21","12:10:28"],["0:0:0"],["0:0:0"],"11.3") # 3.238 hrs equal to system
+
 # 11.4
 # 3.641 hrs equal to system
-assert 3.641==check_time_with_possible_lacking_hr_lst(["8:30:0","10:28:0"],["10:06:28","12:30:0"],["0:0:0"],["0:0:0"],"11.4") # before considering clock-in&out remedy. Here 12:30:37 has second dropped to 0 due to exceeding the scheduled time.
-last_ttl_hrs=check_time_with_possible_lacking_hr_lst(["8:30:0","10:28:0","16:56:08"],["10:06:28","12:30:0","19:46:38"],["0:0:0"],["0:0:0"],"11.4")
+day_str="11.4"
+check_time_with_possible_lacking_hr_lst(["8:30:0","10:28:0"],["10:06:28","12:30:0"],["0:0:0"],["0:0:0"],day_str) # before considering clock-in&out remedy. Here 12:30:37 has second dropped to 0 due to exceeding the scheduled time.
+last_ttl_hrs=check_time_with_possible_lacking_hr_lst(["8:30:0","10:28:0","16:56:08"],["10:06:28","12:30:0","19:46:38"],["0:0:0"],["0:0:0"],day_str+" considering night working")
+assert 6.483==last_ttl_hrs
 if CALC_ALL_MISSING_MONEY:
-  MISSING_HOURS+=last_ttl_hrs-(3.641+2.5)
+  diff_hrs=last_ttl_hrs-(SYS_HRS_DICT[day_str]+2.5)
+  _missing_hours+=diff_hrs
+  VERBOSE and print(f"missing hrs obj adds {diff_hrs} hrs on day 11.4 and now is {_missing_hours}")
+
 # 11.5 I didn't remedy for the time between the scheduled off-duty time and clock-out time.
-last_ttl_hrs=check_time_with_possible_lacking_hr_lst(["8:30:0","10:25:44","16:56:0"],["10:05:23","12:28:33","20:0:0"],["0:0:0"],["0:0:0"],"11.5") # 6.703 hrs same as the clock-in/out system
-assert 6.703==last_ttl_hrs
-if CALC_ALL_MISSING_MONEY:
-  MISSING_HOURS+=check_time_with_possible_lacking_hr_lst(["8:30:0","10:25:44","16:56:0"],["10:05:23","12:28:33","20:04:39"],["0:0:0"],["0:0:0"],"11.5")-last_ttl_hrs
+check_time_with_possible_lacking_hr_lst(["8:30:0","10:25:44","16:56:0"],["10:05:23","12:28:33","20:0:0"],["20:0:0"],["20:04:39"],"11.5",True) # 6.703 hrs same as the clock-in/out system
+
 # 11.6
 # Here if using the normal round, the result is 5.897 instead of 5.898.
 # https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/round JS just round up if x.5.
-last_ttl_hrs=check_time_with_possible_lacking_hr_lst(["16:0:0"],["21:53:51"],["0:0:0"],["0:0:0"],"11.6")
-assert 5.898==last_ttl_hrs
+check_time_with_possible_lacking_hr_lst(["16:0:0"],["21:53:51"],["0:0:0"],["0:0:0"],"11.6")
+
+# 11.11 7.719
+check_time_with_possible_lacking_hr_lst(["8:30:0","10:29:43","16:56:24"],["10:12:32","12:59:44","20:27:0"],["0:0:0"],["0:0:0"],"11.11")
+
 # 11.13
-assert 8.482999999999999==check_time_with_possible_lacking_hr_lst(["8:30:0","10:25:33","16:56:59"],["10:03:33","12:45:13","21:11:55"],["21:28:01"],["21:48:49"])
+# https://pages.di.unipi.it/marino/python/Lists/TupleAssignment.html https://runestone.academy/ns/books/published/fopp/Tuples/TupleAssignmentwithunpacking.html
+# https://docs.python.org/3/tutorial/datastructures.html
+# > Note that multiple assignment is really just a combination of tuple packing and sequence unpacking.
+check_time_with_possible_lacking_hr_lst(["8:30:0","10:25:33","16:56:59"],["10:03:33","12:45:13","21:11:55"],["21:28:01"],["21:48:49"],"11.13",True)
+# 8.136 is same as the system
+# slicing https://python.pages.doc.ic.ac.uk/lessons/core06/02-list/04-slicing.html very visually. This just describes range https://docs.python.org/3/builtins/stdtypes.html#range as https://docs.python.org/3/builtins/functions.html#slices says.
+# > r[i] = start + step*i where i >= 0 and r[i] < stop.
 
 # 11.15
-assert 10.933==check_time_with_possible_lacking_hr_lst(["8:30:0","10:35:51","17:50:07"],["10:22:28","14:35:13","22:30:0"],["15:58:10"],["16:22:26"])
-
+assert 10.529,10.933==check_time_with_possible_lacking_hr_lst(["8:30:0","10:35:51","17:50:07"],["10:22:28","14:35:13","22:30:0"],["15:58:10"],["16:22:26"],True)[1:]
 # 11.21
 assert 10.364==check_time_with_possible_lacking_hr_lst(["8:30:0","10:25:46","16:58:35"],["10:08:18","13:37:02","22:22:52"],["15:55:07"],["16:03:06"])
 
